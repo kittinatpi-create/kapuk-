@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="กระปุก">
+<link rel="apple-touch-icon" href="icon.png">
+<title>กระปุกรายจ่าย</title>
+<meta name="claude:search" content="โปรแกรมบันทึกรายจ่ายรายเดือนแบบแบ่งกระปุก แก้เงินที่ได้ในแต่ละเดือนได้ กรอกจำนวนเงินที่ใช้ในแต่ละช่องแล้วดูยอดคงเหลือ มีประวัติรายการและลบรายการได้ A Thai jar-budget expense tracker.">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef4f3;--card:#fff;--ink:#17302e;--mute:#566d6a;--line:#c5d6d3;--fill:#a9dbd0;--btn:#0f6b5c;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1c1b;--card:#182a28;--ink:#e6f2f0;--mute:#9db7b3;--line:#35504c;--fill:#1f5c50;--btn:#7ad3bf;--on:#0f1c1b;--bad:#ff9a90}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1c1b;--card:#182a28;--ink:#e6f2f0;--mute:#9db7b3;--line:#35504c;--fill:#1f5c50;--btn:#7ad3bf;--on:#0f1c1b;--bad:#ff9a90}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 Mitr,sans-serif}
+main{max-width:480px;margin:auto}
+h1{font-size:1.3rem;margin:0}
+#total{font-size:2.2rem;font-weight:500}
+.jar{position:relative;overflow:hidden;background:var(--card);border:2px solid var(--line);border-radius:8px 8px 24px 24px;padding:14px;margin:12px 0}
+.fill{position:absolute;left:0;bottom:0;top:0;background:var(--fill);opacity:.55}
+.in{position:relative}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+small{color:var(--mute)}
+.left{font-size:1.5rem;font-weight:500}
+.neg{color:var(--bad)}
+form{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+input{flex:1;min-width:90px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:var(--btn);color:var(--on);cursor:pointer}
+.plain{background:none;color:var(--bad);padding:4px}
+ul{list-style:none;padding:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.hero{background:var(--btn);color:var(--on);border-radius:20px;padding:20px;margin:12px 0;text-align:center}
+.hero small{color:var(--on)}
+.jar{border-width:2px;border-radius:14px 14px 32px 32px;border-top:10px solid var(--c,var(--btn));padding:16px}
+.fill{top:auto;top:0;background:var(--c,var(--fill));opacity:.16;transition:width .4s}
+.jar form input{min-height:46px}
+.jar form button{flex-basis:100%;min-height:46px}
+details{background:var(--card);border-radius:14px;padding:12px;margin:12px 0}
+summary{cursor:pointer;font-weight:500}
+input{font-size:16px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>🫙 กระปุกรายจ่าย</h1>
+
+
+<div class="hero"><div id="total"></div><small id="sum"></small></div>
+<details><summary>➕ เงินเดือนและเงินเข้า</summary><form id="inc"><label for="income" style="width:100%">เงินที่ได้เดือนนี้ (บาท)</label><input id="income" type="number" inputmode="decimal" min="1" step="0.01" required><button>บันทึก</button></form><form id="add"><label for="extra" style="width:100%">เงินเข้าระหว่างเดือน (บาท)</label><input id="extra" type="number" inputmode="decimal" min="0.01" step="0.01" required><input id="from" placeholder="ได้จากอะไร" aria-label="ที่มาของเงิน"><button>เพิ่มเงิน</button></form></details>
+<div id="jars"></div>
+<section class="jar">
+<b>เงินออมสะสม</b>
+<div class="left" id="save"></div>
+<small id="savesum"></small><br>
+<small>เมื่อกด “เริ่มเดือนใหม่” เงินที่เหลือจากทุกกระปุกจะย้ายมาที่นี่ (หักส่วนที่ใช้เกินงบ)</small>
+<form id="old"><label for="saved" style="width:100%">ยอดออมจากเดือนก่อนๆ (บาท)</label><input id="saved" type="number" inputmode="decimal" step="0.01" required><button>บันทึก</button></form>
+</section>
+<h2 style="font-size:1.1rem">รายการเดือนนี้</h2>
+<ul id="log"></ul>
+<button id="reset">เริ่มเดือนใหม่</button>
+<p><button id="wipe" class="plain">ลบทุกอย่างและเริ่มใหม่ทั้งหมด</button></p>
+</main>
+<script>
+const J=[["ค่าใช้จ่ายจำเป็น",70.4],["เงินออม",9.6],["ให้รางวัลตัวเอง",10],["พัฒนาตัวเอง",5],["บริจาค/ทำบุญ",5]];
+let income=12500,saved=0;
+try{saved=+localStorage.getItem("saved")||0}catch(e){}
+const pot=()=>(Math.round(income*100)+items.filter(x=>x.j<0).reduce((a,x)=>a+Math.round(x.a*100),0))/100;
+const month=()=>(Math.round(pot()*9.6)-Math.round(used(1)*100))/100;
+const keep=v=>{saved=v;try{localStorage.setItem("saved",v)}catch(e){}};
+try{const v=+localStorage.getItem("income");if(v>0)income=v}catch(e){}
+let items=[],sure=false;
+try{items=JSON.parse(localStorage.getItem("jars"))||[]}catch(e){}
+const $=id=>document.getElementById(id);
+const f=n=>n.toLocaleString("th-TH",{maximumFractionDigits:2});
+const used=i=>items.filter(x=>x.j===i).reduce((a,x)=>a+Math.round(x.a*100),0)/100;
+J.forEach(([name],i)=>{
+  const d=document.createElement("section");
+  d.className="jar";d.style.setProperty("--c",["#2f80c9","#1f9d6b","#e0679a","#8a63d2","#e39a1c"][i]);
+  d.innerHTML=`<div class="fill" id="b${i}"></div><div class="in"><div class="row"><b>${["🏠","🐷","🎁","📚","🙏"][i]} ${name}</b><small id="p${i}"></small></div><div class="left" id="l${i}"></div><small id="u${i}"></small><form><input type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="จำนวนเงิน" aria-label="จำนวนเงิน ${name}"><input placeholder="ค่าอะไร" aria-label="รายละเอียด ${name}"><button>หักเงิน</button></form></div>`;
+  d.querySelector("form").onsubmit=e=>{
+    e.preventDefault();
+    const [a,n]=e.target.querySelectorAll("input");
+    if(!(+a.value>0))return;
+    items.push({j:i,a:+a.value,n:n.value.trim()});
+    e.target.reset();draw();
+  };
+  $("jars").append(d);
+});
+function draw(){
+  let all=0;
+  J.forEach(([,p],i)=>{
+    const b=Math.round(pot()*p)/100;
+    $("p"+i).textContent=`${p}% = ${f(b)} บาท`;
+    const u=used(i),l=(b*100-Math.round(u*100))/100;all+=u;
+    $("l"+i).textContent=l<0?`เกินงบ ${f(-l)} บาท`:`เหลือ ${f(l)} บาท`;
+    $("l"+i).className="left"+(l<0?" neg":"");
+    $("u"+i).textContent=`ใช้ไป ${f(u)} บาท`;
+    $("b"+i).style.width=Math.max(0,l/b*100)+"%";
+  });
+  $("total").textContent=`เหลือ ${f((Math.round(pot()*100)-Math.round(all*100))/100)} บาท`;
+  $("sum").textContent=`จากงบ ${f(pot())} บาท ใช้ไป ${f(all)} บาท`;
+  const m=month();
+  $("save").textContent=`${f((Math.round(saved*100)+Math.round(m*100))/100)} บาท`;
+  $("savesum").textContent=`เดือนก่อนๆ ${f(saved)} บาท + เดือนนี้ ${f(m)} บาท`;
+  $("saved").value=saved;
+  $("log").textContent=items.length?"":"ยังไม่มีรายการ กรอกจำนวนเงินในกระปุกด้านบน";
+  items.map((x,k)=>[x,k]).reverse().forEach(([x,k])=>{
+    const li=document.createElement("li"),s=document.createElement("span"),btn=document.createElement("button");
+    s.textContent=`${x.j<0?"เงินเข้า":J[x.j][0]}${x.n?" ("+x.n+")":""} ${f(x.a)} บาท`;
+    btn.textContent="ลบ";btn.className="plain";
+    btn.onclick=()=>{items.splice(k,1);draw()};
+    li.append(s,btn);$("log").append(li);
+  });
+  try{localStorage.setItem("jars",JSON.stringify(items))}catch(e){}
+}
+$("income").value=income;
+$("inc").onsubmit=e=>{
+  e.preventDefault();
+  const v=+$("income").value;
+  if(!(v>0))return;
+  income=v;
+  try{localStorage.setItem("income",v)}catch(e){}
+  $("income").blur();draw();
+};
+$("old").onsubmit=e=>{
+  e.preventDefault();
+  keep(+$("saved").value||0);
+  $("saved").blur();draw();
+};
+$("add").onsubmit=e=>{
+  e.preventDefault();
+  const a=+$("extra").value;
+  if(!(a>0))return;
+  items.push({j:-1,a,n:$("from").value.trim()});
+  e.target.reset();draw();
+};
+let wipeSure=false;
+$("wipe").onclick=e=>{
+  const b=e.target,label="ลบทุกอย่างและเริ่มใหม่ทั้งหมด";
+  if(!wipeSure){wipeSure=true;b.textContent="กดอีกครั้งเพื่อลบทั้งหมด รวมเงินออม (กู้คืนไม่ได้)";setTimeout(()=>{wipeSure=false;b.textContent=label},4000);return}
+  wipeSure=false;b.textContent=label;
+  items=[];income=12500;keep(0);
+  try{localStorage.removeItem("income")}catch(e){}
+  $("income").value=income;draw();
+};
+$("reset").onclick=e=>{
+  if(!sure){sure=true;e.target.textContent="กดอีกครั้งเพื่อล้างทุกรายการ";setTimeout(()=>{sure=false;e.target.textContent="เริ่มเดือนใหม่"},4000);return}
+  keep((Math.round(saved*100)+Math.round(income*100)-items.reduce((a,x)=>a+(x.j<0?-1:1)*Math.round(x.a*100),0))/100);
+  items=[];sure=false;e.target.textContent="เริ่มเดือนใหม่";draw();
+};
+draw();
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
